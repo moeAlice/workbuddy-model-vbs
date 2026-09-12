@@ -15,13 +15,13 @@
 ### Windows (PowerShell)
 
 ```powershell
-iwr https://raw.githubusercontent.com/your-username/vbs-config/main/vbs-setup.ps1 -UseBasicParsing | iex
+iwr https://raw.githubusercontent.com/moeAlice/workbuddy-model-vbs/main/vbs-setup.ps1 -UseBasicParsing | iex
 ```
 
 ### Linux / macOS (Bash)
 
 ```bash
-curl -sL https://raw.githubusercontent.com/your-username/vbs-config/main/vbs-setup.sh | bash
+curl -sL https://raw.githubusercontent.com/moeAlice/workbuddy-model-vbs/main/vbs-setup.sh | bash
 ```
 
 ## 交互流程
@@ -36,12 +36,12 @@ curl -sL https://raw.githubusercontent.com/your-username/vbs-config/main/vbs-set
 
 1. 克隆仓库
    ```bash
-   git clone https://github.com/your-username/vbs-config.git
-   cd vbs-config
+   git clone https://github.com/moeAlice/workbuddy-model-vbs.git
+   cd workbuddy-model-vbs
    ```
 
 2. 运行对应系统的脚本
-   - Windows: `.\\vbs-setup.ps1`
+   - Windows: `.\vbs-setup.ps1`
    - Linux/macOS: `chmod +x vbs-setup.sh && ./vbs-setup.sh`
 
 3. 按提示输入信息即可完成配置
