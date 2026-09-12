@@ -15,7 +15,7 @@
 ### Windows (PowerShell)
 
 ```powershell
-$workbuddySetupScript = (iwr 'https://raw.githubusercontent.com/moeAlice/workbuddy-model-vbs/main/vbs-setup.ps1' -UseBasicParsing -TimeoutSec 30).Content.TrimStart([char]0xFEFF); iex $workbuddySetupScript
+$workbuddySetupScript = [System.Text.Encoding]::UTF8.GetString((New-Object Net.WebClient).DownloadData('https://raw.githubusercontent.com/moeAlice/workbuddy-model-vbs/main/vbs-setup.ps1')).TrimStart([char]0xFEFF); iex $workbuddySetupScript
 ```
 
 ### Linux / macOS (Bash)
