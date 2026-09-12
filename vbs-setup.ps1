@@ -1,4 +1,4 @@
-# VBS Models Configuration Script - Interactive Mode (PowerShell)
+﻿# VBS Models Configuration Script - Interactive Mode (PowerShell)
 # Usage: .\vbs-setup.ps1
 
 $ErrorActionPreference = "Stop"
@@ -6,41 +6,41 @@ $ModelsFile = "$HOME\.workbuddy\models.json"
 
 # Check if models.json exists
 if (-not (Test-Path $ModelsFile)) {
-    Write-Host "Error: models.json not found at $HOME\.workbuddy\" -ForegroundColor Red
-    Write-Host "Please ensure WorkBuddy is installed first." -ForegroundColor Red
+    Write-Host "错误：未找到 models.json：$HOME\.workbuddy\" -ForegroundColor Red
+    Write-Host "请先确认已经安装 WorkBuddy。" -ForegroundColor Red
     exit 1
 }
 
 Write-Host "======================================" -ForegroundColor Cyan
-Write-Host "  VBS Model Configuration Tool" -ForegroundColor Cyan
+Write-Host "  VBS 模型配置工具" -ForegroundColor Cyan
 Write-Host "======================================" -ForegroundColor Cyan
 Write-Host ""
 
 # Step 1: Get API Base URL
-Write-Host "Step 1: Enter your API Base URL" -ForegroundColor Yellow
-Write-Host "Example: https://www.666-cloud.com/v1" -ForegroundColor Gray
-$APIBaseURL = Read-Host "API Base URL"
+Write-Host "步骤 1：输入 API 基础地址" -ForegroundColor Yellow
+Write-Host "示例：https://www.666-cloud.com/v1" -ForegroundColor Gray
+$APIBaseURL = Read-Host "API 基础地址"
 
 if ([string]::IsNullOrWhiteSpace($APIBaseURL)) {
-    Write-Host "Error: API Base URL cannot be empty." -ForegroundColor Red
+    Write-Host "错误：API 基础地址不能为空。" -ForegroundColor Red
     exit 1
 }
 $APIBaseURL = $APIBaseURL.Trim().TrimEnd('/')
 
 # Step 2: Get API Key
 Write-Host ""
-Write-Host "Step 2: Enter your API Key" -ForegroundColor Yellow
-$SecureAPIKey = Read-Host "API Key" -AsSecureString
+Write-Host "步骤 2：输入 API 密钥" -ForegroundColor Yellow
+$SecureAPIKey = Read-Host "API 密钥" -AsSecureString
 $APIKey = [System.Net.NetworkCredential]::new('', $SecureAPIKey).Password
 
 if ([string]::IsNullOrWhiteSpace($APIKey)) {
-    Write-Host "Error: API Key cannot be empty." -ForegroundColor Red
+    Write-Host "错误：API 密钥不能为空。" -ForegroundColor Red
     exit 1
 }
 
 # Step 3: Detect available models
 Write-Host ""
-Write-Host "Step 3: Detecting available models..." -ForegroundColor Yellow
+Write-Host "步骤 3：正在探测可用模型..." -ForegroundColor Yellow
 Write-Host ""
 
 function Get-AvailableModels {
@@ -82,12 +82,12 @@ if ($APIBaseURL -notmatch '(?i)/v1$') {
 $AvailableModels = @()
 $UsingFallback = $false
 foreach ($Candidate in $APICandidates) {
-    Write-Host "Trying $Candidate/models ..." -ForegroundColor Gray
+    Write-Host "正在尝试 $Candidate/models ..." -ForegroundColor Gray
     $DetectedModels = @(Get-AvailableModels -BaseURL $Candidate -Key $APIKey)
     if ($DetectedModels.Count -gt 0) {
         $AvailableModels = $DetectedModels
         $APIBaseURL = $Candidate
-        Write-Host "Detected $($AvailableModels.Count) model(s). Using API Base URL: $APIBaseURL" -ForegroundColor Green
+        Write-Host "探测到 $($AvailableModels.Count) 个模型。将使用 API 基础地址：$APIBaseURL" -ForegroundColor Green
         break
     }
 }
@@ -95,8 +95,8 @@ foreach ($Candidate in $APICandidates) {
 # Fallback to pre-defined models if detection failed
 if (-not $AvailableModels) {
     $UsingFallback = $true
-    Write-Host "Could not fetch a model list from the tested API URLs." -ForegroundColor Yellow
-    Write-Host "Showing unverified fallback models; this does not confirm that your key can use them." -ForegroundColor Yellow
+    Write-Host "无法从已测试的 API 地址获取模型列表。" -ForegroundColor Yellow
+    Write-Host "下面显示的是未经 API 验证的备用模型，不代表当前密钥拥有使用权限。" -ForegroundColor Yellow
     $AvailableModels = @(
         @{ id = "gpt-5.5"; name = "GPT-5.5" },
         @{ id = "gpt-5.6-luna"; name = "GPT-5.6 Luna" },
@@ -108,9 +108,9 @@ if (-not $AvailableModels) {
 
 # Display available models
 if ($UsingFallback) {
-    Write-Host "Fallback models (not verified by the API):" -ForegroundColor White
+    Write-Host "备用模型（未经 API 验证）：" -ForegroundColor White
 } else {
-    Write-Host "Available models returned by the API:" -ForegroundColor White
+    Write-Host "API 返回的可用模型：" -ForegroundColor White
 }
 Write-Host ""
 
@@ -119,18 +119,18 @@ for ($i = 0; $i -lt $AvailableModels.Count; $i++) {
 }
 
 Write-Host ""
-Write-Host "Select models to configure (enter indices separated by comma, or 'all' for all):" -ForegroundColor Yellow
-$Selection = Read-Host "Selection"
+Write-Host "请选择要配置的模型（多个编号用英文逗号分隔，输入 all 或 全部 选择所有模型）：" -ForegroundColor Yellow
+$Selection = Read-Host "选择"
 
 $SelectedIndices = @()
-if ($Selection.ToLower() -eq "all") {
+if ($Selection.ToLower() -eq "all" -or $Selection -eq "全部") {
     $SelectedIndices = @(0..($AvailableModels.Count - 1))
 } else {
     foreach ($Item in ($Selection -split ',')) {
         $ParsedIndex = 0
         $IsValidIndex = [int]::TryParse($Item.Trim(), [ref]$ParsedIndex)
         if (-not $IsValidIndex -or $ParsedIndex -lt 0 -or $ParsedIndex -ge $AvailableModels.Count) {
-            Write-Host "Error: '$($Item.Trim())' is not a valid model index." -ForegroundColor Red
+            Write-Host "错误：'$($Item.Trim())' 不是有效的模型编号。" -ForegroundColor Red
             exit 1
         }
         if ($SelectedIndices -notcontains $ParsedIndex) {
@@ -140,7 +140,7 @@ if ($Selection.ToLower() -eq "all") {
 }
 
 if ($SelectedIndices.Count -eq 0) {
-    Write-Host "Error: select at least one model." -ForegroundColor Red
+    Write-Host "错误：请至少选择一个模型。" -ForegroundColor Red
     exit 1
 }
 
@@ -161,27 +161,42 @@ function Find-PythonCommand {
 
 $PythonCommand = Find-PythonCommand
 if (-not $PythonCommand) {
-    Write-Host "Error: Python 3 is required but no working python3, python, or py command was found." -ForegroundColor Red
+    Write-Host "错误：需要 Python 3，但未找到可用的 python3、python 或 py 命令。" -ForegroundColor Red
     exit 1
 }
 
 # Step 4: Update models.json
 Write-Host ""
-Write-Host "Step 4: Updating models.json..." -ForegroundColor Yellow
+Write-Host "步骤 4：正在更新 models.json..." -ForegroundColor Yellow
 
 # Preserve the complete model list so selected indices always point to the displayed models.
 $AvailableModelsJSON = ConvertTo-Json -InputObject @($AvailableModels) -Compress
 $SelectedIndicesJSON = ConvertTo-Json -InputObject @($SelectedIndices) -Compress
 
-& $PythonCommand -c "
-import json
-import sys
+$EnvironmentValues = @{
+    WORKBUDDY_VBS_SETUP_MODELS_FILE = $ModelsFile
+    WORKBUDDY_VBS_SETUP_API_BASE_URL = $APIBaseURL
+    WORKBUDDY_VBS_SETUP_API_KEY = $APIKey
+    WORKBUDDY_VBS_SETUP_AVAILABLE_MODELS = $AvailableModelsJSON
+    WORKBUDDY_VBS_SETUP_SELECTED_INDICES = $SelectedIndicesJSON
+}
+$PreviousEnvironmentValues = @{}
+foreach ($Name in $EnvironmentValues.Keys) {
+    $PreviousEnvironmentValues[$Name] = [Environment]::GetEnvironmentVariable($Name, 'Process')
+    [Environment]::SetEnvironmentVariable($Name, $EnvironmentValues[$Name], 'Process')
+}
 
-models_file = sys.argv[1]
-api_base_url = sys.argv[2]
-api_key = sys.argv[3]
-available_models = json.loads(sys.argv[4])
-selected_indices = json.loads(sys.argv[5])
+$UpdateSucceeded = $false
+try {
+    & $PythonCommand -c "
+import json
+import os
+
+models_file = os.environ['WORKBUDDY_VBS_SETUP_MODELS_FILE']
+api_base_url = os.environ['WORKBUDDY_VBS_SETUP_API_BASE_URL']
+api_key = os.environ['WORKBUDDY_VBS_SETUP_API_KEY']
+available_models = json.loads(os.environ['WORKBUDDY_VBS_SETUP_AVAILABLE_MODELS'])
+selected_indices = json.loads(os.environ['WORKBUDDY_VBS_SETUP_SELECTED_INDICES'])
 
 with open(models_file, 'r', encoding='utf-8') as f:
     models = json.load(f)
@@ -202,7 +217,7 @@ for idx in selected_indices:
         if model.get('id') == model_id:
             model['url'] = api_base_url
             model['apiKey'] = api_key
-            print(f'  Updated: {model_name} ({model_id})')
+            print(f'  已更新：{model_name} ({model_id})')
             updated += 1
             found = True
             break
@@ -225,22 +240,28 @@ for idx in selected_indices:
             }
         }
         models.append(new_model)
-        print(f'  Added: {model_name} ({model_id})')
+        print(f'  已添加：{model_name} ({model_id})')
         updated += 1
 
 with open(models_file, 'w', encoding='utf-8') as f:
     json.dump(models, f, indent=2, ensure_ascii=False)
 
-print(f'\nDone! Updated/Added {updated} model(s).')
-print(f'Configuration saved to: {models_file}')
-" "$ModelsFile" "$APIBaseURL" "$APIKey" "$AvailableModelsJSON" "$SelectedIndicesJSON"
+print(f'\n完成！共更新或添加 {updated} 个模型。')
+print(f'配置已保存至：{models_file}')
+"
+    $UpdateSucceeded = $?
+} finally {
+    foreach ($Name in $PreviousEnvironmentValues.Keys) {
+        [Environment]::SetEnvironmentVariable($Name, $PreviousEnvironmentValues[$Name], 'Process')
+    }
+}
 
-if (-not $?) {
-    Write-Host "Error: failed to update models.json." -ForegroundColor Red
+if (-not $UpdateSucceeded) {
+    Write-Host "错误：更新 models.json 失败。" -ForegroundColor Red
     exit 1
 }
 
 Write-Host ""
 Write-Host "======================================" -ForegroundColor Green
-Write-Host "  Configuration Complete!" -ForegroundColor Green
+Write-Host "  配置完成！" -ForegroundColor Green
 Write-Host "======================================" -ForegroundColor Green

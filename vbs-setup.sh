@@ -2,27 +2,29 @@
 # VBS Models Configuration Script - Interactive Mode
 # Usage: chmod +x vbs-setup.sh && ./vbs-setup.sh
 
+export PYTHONIOENCODING=utf-8
+
 MODELS_FILE="$HOME/.workbuddy/models.json"
 
 # Check if models.json exists
 if [ ! -f "$MODELS_FILE" ]; then
-    echo "Error: models.json not found at $HOME/.workbuddy/"
-    echo "Please ensure WorkBuddy is installed first."
+    echo "错误：未找到 models.json：$HOME/.workbuddy/"
+    echo "请先确认已经安装 WorkBuddy。"
     exit 1
 fi
 
 echo "======================================"
-echo "  VBS Model Configuration Tool"
+echo "  VBS 模型配置工具"
 echo "======================================"
 echo ""
 
 # Step 1: Get API Base URL
-echo "Step 1: Enter your API Base URL"
-echo "Example: https://www.666-cloud.com/v1"
-read -r -p "API Base URL: " API_BASE_URL
+echo "步骤 1：输入 API 基础地址"
+echo "示例：https://www.666-cloud.com/v1"
+read -r -p "API 基础地址：" API_BASE_URL
 
 if [ -z "$API_BASE_URL" ]; then
-    echo "Error: API Base URL cannot be empty."
+    echo "错误：API 基础地址不能为空。"
     exit 1
 fi
 API_BASE_URL="${API_BASE_URL%/}"
@@ -32,18 +34,18 @@ done
 
 # Step 2: Get API Key
 echo ""
-echo "Step 2: Enter your API Key"
-read -r -s -p "API Key: " API_KEY
+echo "步骤 2：输入 API 密钥"
+read -r -s -p "API 密钥：" API_KEY
 echo ""
 
 if [ -z "$API_KEY" ]; then
-    echo "Error: API Key cannot be empty."
+    echo "错误：API 密钥不能为空。"
     exit 1
 fi
 
 # Step 3: Detect available models
 echo ""
-echo "Step 3: Detecting available models..."
+echo "步骤 3：正在探测可用模型..."
 echo ""
 
 # Try the entered URL first, then retry with /v1 when needed.
@@ -55,7 +57,7 @@ fi
 AVAILABLE_MODELS=""
 USING_FALLBACK=false
 for CANDIDATE in "${API_CANDIDATES[@]}"; do
-    echo "Trying $CANDIDATE/models ..."
+    echo "正在尝试 $CANDIDATE/models ..."
     MODELS_JSON=$(curl -fsS -H "Authorization: Bearer $API_KEY" "$CANDIDATE/models" 2>/dev/null) || continue
     DETECTED_MODELS=$(printf '%s' "$MODELS_JSON" | python3 -c "
 import sys, json
@@ -76,15 +78,15 @@ print(json.dumps(models))
         AVAILABLE_MODELS="$DETECTED_MODELS"
         API_BASE_URL="$CANDIDATE"
         MODEL_COUNT=$(printf '%s' "$AVAILABLE_MODELS" | python3 -c "import json,sys; print(len(json.load(sys.stdin)))")
-        echo "Detected $MODEL_COUNT model(s). Using API Base URL: $API_BASE_URL"
+        echo "探测到 $MODEL_COUNT 个模型。将使用 API 基础地址：$API_BASE_URL"
         break
     fi
 done
 
 if [ -z "$AVAILABLE_MODELS" ]; then
     USING_FALLBACK=true
-    echo "Could not fetch a model list from the tested API URLs."
-    echo "Showing unverified fallback models; this does not confirm that your key can use them."
+    echo "无法从已测试的 API 地址获取模型列表。"
+    echo "下面显示的是未经 API 验证的备用模型，不代表当前密钥拥有使用权限。"
     AVAILABLE_MODELS='[
         {"id": "gpt-5.5", "name": "GPT-5.5"},
         {"id": "gpt-5.6-luna", "name": "GPT-5.6 Luna"},
@@ -96,9 +98,9 @@ fi
 
 # Display available models
 if [ "$USING_FALLBACK" = true ]; then
-    echo "Fallback models (not verified by the API):"
+    echo "备用模型（未经 API 验证）："
 else
-    echo "Available models returned by the API:"
+    echo "API 返回的可用模型："
 fi
 echo ""
 
@@ -118,10 +120,10 @@ for m in models:
 ")
 
 echo ""
-echo "Select models to configure (enter indices separated by comma, or 'all' for all):"
-read -r -p "Selection: " SELECTION
+echo "请选择要配置的模型（多个编号用英文逗号分隔，输入 all 或 全部 选择所有模型）："
+read -r -p "选择：" SELECTION
 
-if [ "$SELECTION" = "all" ]; then
+if [ "$SELECTION" = "all" ] || [ "$SELECTION" = "全部" ]; then
     for ((i = 0; i < INDEX; i++)); do
         SELECTED_MODELS+=("$i")
     done
@@ -140,22 +142,22 @@ for value in sys.stdin:
     try:
         index = int(value)
     except ValueError:
-        print(f"Error: {value!r} is not a valid model index.", file=sys.stderr)
+        print(f"错误：{value!r} 不是有效的模型编号。", file=sys.stderr)
         sys.exit(1)
     if index < 0 or index >= count:
-        print(f"Error: {value!r} is not a valid model index.", file=sys.stderr)
+        print(f"错误：{value!r} 不是有效的模型编号。", file=sys.stderr)
         sys.exit(1)
     if index not in indices:
         indices.append(index)
 if not indices:
-    print("Error: select at least one model.", file=sys.stderr)
+    print("错误：请至少选择一个模型。", file=sys.stderr)
     sys.exit(1)
 print(json.dumps(indices))
 ' "$INDEX") || exit 1
 
 # Step 4: Update models.json
 echo ""
-echo "Step 4: Updating models.json..."
+echo "步骤 4：正在更新 models.json..."
 
 VBS_MODELS_FILE="$MODELS_FILE" \
 VBS_API_BASE_URL="$API_BASE_URL" \
@@ -192,7 +194,7 @@ for idx in selected_indices:
         if model.get("id") == model_id:
             model["url"] = api_base_url
             model["apiKey"] = api_key
-            print(f"  Updated: {model_name} ({model_id})")
+            print(f"  已更新：{model_name} ({model_id})")
             updated += 1
             break
     else:
@@ -213,17 +215,17 @@ for idx in selected_indices:
             }
         }
         models.append(new_model)
-        print(f"  Added: {model_name} ({model_id})")
+        print(f"  已添加：{model_name} ({model_id})")
         updated += 1
 
 with open(models_file, "w", encoding="utf-8") as f:
     json.dump(models, f, indent=2, ensure_ascii=False)
 
-print(f"\nDone! Updated/Added {updated} model(s).")
-print(f"Configuration saved to: {models_file}")
+print(f"\n完成！共更新或添加 {updated} 个模型。")
+print(f"配置已保存至：{models_file}")
 PYTHON
 
 echo ""
 echo "======================================"
-echo "  Configuration Complete!"
+echo "  配置完成！"
 echo "======================================"
