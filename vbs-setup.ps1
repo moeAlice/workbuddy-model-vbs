@@ -25,11 +25,13 @@ if ([string]::IsNullOrWhiteSpace($APIBaseURL)) {
     Write-Host "Error: API Base URL cannot be empty." -ForegroundColor Red
     exit 1
 }
+$APIBaseURL = $APIBaseURL.Trim().TrimEnd('/')
 
 # Step 2: Get API Key
 Write-Host ""
 Write-Host "Step 2: Enter your API Key" -ForegroundColor Yellow
-$APIKey = Read-Host "API Key"
+$SecureAPIKey = Read-Host "API Key" -AsSecureString
+$APIKey = [System.Net.NetworkCredential]::new('', $SecureAPIKey).Password
 
 if ([string]::IsNullOrWhiteSpace($APIKey)) {
     Write-Host "Error: API Key cannot be empty." -ForegroundColor Red
@@ -41,36 +43,60 @@ Write-Host ""
 Write-Host "Step 3: Detecting available models..." -ForegroundColor Yellow
 Write-Host ""
 
-# Try to list models via API
-try {
-    $Response = Invoke-WebRequest -Uri "$APIBaseURL/models" -Headers @{"Authorization" = "Bearer $APIKey"} -UseBasicParsing
-    $ModelsJSON = $Response.Content
-} catch {
-    $ModelsJSON = $null
-}
+function Get-AvailableModels {
+    param(
+        [string]$BaseURL,
+        [string]$Key
+    )
 
-# Parse available models
-$AvailableModels = @()
-if ($ModelsJSON) {
     try {
-        $Parsed = $ModelsJSON | ConvertFrom-Json
-        if ($Parsed.data) {
-            foreach ($m in $Parsed.data) {
-                $AvailableModels += @{ id = $m.id; name = if ($m.name) { $m.name } else { $m.id } }
-            }
+        $Response = Invoke-WebRequest -Uri "$BaseURL/models" -Headers @{"Authorization" = "Bearer $Key"} -UseBasicParsing -TimeoutSec 15
+        $Parsed = $Response.Content | ConvertFrom-Json
+
+        if ($null -ne $Parsed.data) {
+            $ModelItems = @($Parsed.data)
         } elseif ($Parsed -is [array]) {
-            foreach ($m in $Parsed) {
-                $AvailableModels += @{ id = $m.id; name = if ($m.name) { $m.name } else { $m.id } }
+            $ModelItems = @($Parsed)
+        } else {
+            $ModelItems = @()
+        }
+
+        $Models = @()
+        foreach ($m in $ModelItems) {
+            if ($m.id) {
+                $Models += @{ id = [string]$m.id; name = if ($m.name) { [string]$m.name } else { [string]$m.id } }
             }
         }
+
+        return @($Models)
     } catch {
-        $AvailableModels = $null
+        return @()
+    }
+}
+
+$APICandidates = @($APIBaseURL)
+if ($APIBaseURL -notmatch '(?i)/v1$') {
+    $APICandidates += "$APIBaseURL/v1"
+}
+
+$AvailableModels = @()
+$UsingFallback = $false
+foreach ($Candidate in $APICandidates) {
+    Write-Host "Trying $Candidate/models ..." -ForegroundColor Gray
+    $DetectedModels = @(Get-AvailableModels -BaseURL $Candidate -Key $APIKey)
+    if ($DetectedModels.Count -gt 0) {
+        $AvailableModels = $DetectedModels
+        $APIBaseURL = $Candidate
+        Write-Host "Detected $($AvailableModels.Count) model(s). Using API Base URL: $APIBaseURL" -ForegroundColor Green
+        break
     }
 }
 
 # Fallback to pre-defined models if detection failed
 if (-not $AvailableModels) {
-    Write-Host "Could not fetch model list from API. Using pre-defined models." -ForegroundColor Yellow
+    $UsingFallback = $true
+    Write-Host "Could not fetch a model list from the tested API URLs." -ForegroundColor Yellow
+    Write-Host "Showing unverified fallback models; this does not confirm that your key can use them." -ForegroundColor Yellow
     $AvailableModels = @(
         @{ id = "gpt-5.5"; name = "GPT-5.5" },
         @{ id = "gpt-5.6-luna"; name = "GPT-5.6 Luna" },
@@ -81,7 +107,11 @@ if (-not $AvailableModels) {
 }
 
 # Display available models
-Write-Host "Available models:" -ForegroundColor White
+if ($UsingFallback) {
+    Write-Host "Fallback models (not verified by the API):" -ForegroundColor White
+} else {
+    Write-Host "Available models returned by the API:" -ForegroundColor White
+}
 Write-Host ""
 
 for ($i = 0; $i -lt $AvailableModels.Count; $i++) {
@@ -94,19 +124,56 @@ $Selection = Read-Host "Selection"
 
 $SelectedIndices = @()
 if ($Selection.ToLower() -eq "all") {
-    $SelectedIndices = 0..($AvailableModels.Count - 1)
+    $SelectedIndices = @(0..($AvailableModels.Count - 1))
 } else {
-    $SelectedIndices = ($Selection -split ',') | ForEach-Object { [int]($_.Trim()) }
+    foreach ($Item in ($Selection -split ',')) {
+        $ParsedIndex = 0
+        $IsValidIndex = [int]::TryParse($Item.Trim(), [ref]$ParsedIndex)
+        if (-not $IsValidIndex -or $ParsedIndex -lt 0 -or $ParsedIndex -ge $AvailableModels.Count) {
+            Write-Host "Error: '$($Item.Trim())' is not a valid model index." -ForegroundColor Red
+            exit 1
+        }
+        if ($SelectedIndices -notcontains $ParsedIndex) {
+            $SelectedIndices += $ParsedIndex
+        }
+    }
+}
+
+if ($SelectedIndices.Count -eq 0) {
+    Write-Host "Error: select at least one model." -ForegroundColor Red
+    exit 1
+}
+
+function Find-PythonCommand {
+    foreach ($CommandName in @('python3', 'python', 'py')) {
+        if (-not (Get-Command $CommandName -ErrorAction SilentlyContinue)) {
+            continue
+        }
+
+        $VersionOutput = & $CommandName --version 2>&1
+        if ($? -and $VersionOutput -match '^Python \d') {
+            return $CommandName
+        }
+    }
+
+    return $null
+}
+
+$PythonCommand = Find-PythonCommand
+if (-not $PythonCommand) {
+    Write-Host "Error: Python 3 is required but no working python3, python, or py command was found." -ForegroundColor Red
+    exit 1
 }
 
 # Step 4: Update models.json
 Write-Host ""
 Write-Host "Step 4: Updating models.json..." -ForegroundColor Yellow
 
-# Convert selected models to JSON for Python
-$SelectedModelsJSON = ($SelectedIndices | ForEach-Object { $AvailableModels[$_] }) | ConvertTo-Json -Compress
+# Preserve the complete model list so selected indices always point to the displayed models.
+$AvailableModelsJSON = ConvertTo-Json -InputObject @($AvailableModels) -Compress
+$SelectedIndicesJSON = ConvertTo-Json -InputObject @($SelectedIndices) -Compress
 
-python3 -c "
+& $PythonCommand -c "
 import json
 import sys
 
@@ -123,7 +190,7 @@ updated = 0
 
 # Update selected models in models.json
 for idx in selected_indices:
-    if idx >= len(available_models):
+    if idx < 0 or idx >= len(available_models):
         continue
     
     model_id = available_models[idx]['id']
@@ -166,7 +233,12 @@ with open(models_file, 'w', encoding='utf-8') as f:
 
 print(f'\nDone! Updated/Added {updated} model(s).')
 print(f'Configuration saved to: {models_file}')
-" "$ModelsFile" "$APIBaseURL" "$APIKey" "$SelectedModelsJSON" (ConvertTo-Json $SelectedIndices -Compress)
+" "$ModelsFile" "$APIBaseURL" "$APIKey" "$AvailableModelsJSON" "$SelectedIndicesJSON"
+
+if (-not $?) {
+    Write-Host "Error: failed to update models.json." -ForegroundColor Red
+    exit 1
+}
 
 Write-Host ""
 Write-Host "======================================" -ForegroundColor Green
