@@ -1,4 +1,4 @@
-﻿# VBS Models Configuration Script - Interactive Mode (PowerShell)
+# VBS Models Configuration Script - Interactive Mode (PowerShell)
 # Usage: .\vbs-setup.ps1
 
 $ErrorActionPreference = "Stop"

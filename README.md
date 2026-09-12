@@ -15,7 +15,7 @@
 ### Windows (PowerShell)
 
 ```powershell
-iwr https://raw.githubusercontent.com/moeAlice/workbuddy-model-vbs/main/vbs-setup.ps1 -UseBasicParsing | iex
+$workbuddySetupScript = (iwr 'https://raw.githubusercontent.com/moeAlice/workbuddy-model-vbs/main/vbs-setup.ps1' -UseBasicParsing -TimeoutSec 30).Content.TrimStart([char]0xFEFF); iex $workbuddySetupScript
 ```
 
 ### Linux / macOS (Bash)
@@ -41,7 +41,7 @@ curl -sL https://raw.githubusercontent.com/moeAlice/workbuddy-model-vbs/main/vbs
    ```
 
 2. 运行对应系统的脚本
-   - Windows: `.\vbs-setup.ps1`
+   - Windows: `$workbuddySetupScript = Get-Content .\vbs-setup.ps1 -Raw -Encoding UTF8; iex $workbuddySetupScript`
    - Linux/macOS: `chmod +x vbs-setup.sh && ./vbs-setup.sh`
 
 3. 按提示输入信息即可完成配置
