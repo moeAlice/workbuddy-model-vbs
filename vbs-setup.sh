@@ -174,6 +174,19 @@ VBS_SELECTED_INDICES="$SELECTED_INDICES_JSON" \
 python3 << 'PYTHON'
 import json
 import os
+from ipaddress import ip_address
+from urllib.parse import urlsplit
+
+def is_local_model(model):
+    if isinstance(model.get("local"), bool):
+        return model["local"]
+    if model.get("modelPath"):
+        return True
+    try:
+        host = urlsplit(model.get("url") or "").hostname
+        return host == "localhost" or ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 models_file = os.environ["VBS_MODELS_FILE"]
 api_base_url = os.environ["VBS_API_BASE_URL"]
@@ -196,14 +209,16 @@ for idx in selected_indices:
     model_id = selected[idx]["id"]
     model_name = selected[idx]["name"]
     
-    # Find and update in models.json
-    for model in models:
-        if model.get("id") == model_id:
-            model["url"] = api_base_url
-            model["apiKey"] = api_key
-            print(f"  已更新：{model_name} ({model_id})")
-            updated += 1
-            break
+    matches = [m for m in models if m.get("id") == model_id]
+    model = next((m for m in matches if not is_local_model(m)), None)
+    if model is not None:
+        model["url"] = api_base_url
+        model["apiKey"] = api_key
+        print(f"  已更新：{model_name} ({model_id})")
+        updated += 1
+    elif matches:
+        print(f"  已跳过本地模型：{model_name} ({model_id})")
+        skipped += 1
     else:
         # Model not in models.json, add it
         new_model = {
@@ -225,11 +240,13 @@ for idx in selected_indices:
         print(f"  已添加：{model_name} ({model_id})")
         updated += 1
 
-with open(models_file, "w", encoding="utf-8") as f:
-    json.dump(models, f, indent=2, ensure_ascii=False)
+if updated:
+    with open(models_file, "w", encoding="utf-8") as f:
+        json.dump(models, f, indent=2, ensure_ascii=False)
 
-print(f"\n完成！共更新或添加 {updated} 个模型。")
-print(f"配置已保存至：{models_file}")
+print(f"\n完成！共更新或添加 {updated} 个模型，跳过 {skipped} 个本地模型。")
+if updated:
+    print(f"配置已保存至：{models_file}")
 PYTHON
 
 echo ""
