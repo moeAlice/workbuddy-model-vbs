@@ -50,10 +50,21 @@ curl -sL https://raw.githubusercontent.com/moeAlice/workbuddy-model-vbs/main/vbs
 
 配置文件位于: `~/.workbuddy/models.json`
 
-## 默认支持的模型
+## 备用模型列表
 
-- GPT-5.5
-- GPT-5.6 Luna
-- GPT-5.6 Terra
-- GPT-5.6 Sol
-- GPT-6 Astra
+脚本优先显示 API 返回的模型。仅在探测失败时显示以下备用模型，实际可用性取决于服务商和当前密钥的权限。
+
+| 模型 | API 模型 ID |
+| --- | --- |
+| GPT-5.5 | `gpt-5.5` |
+| GPT-5.6 Luna | `gpt-5.6-luna` |
+| GPT-5.6 Terra | `gpt-5.6-terra` |
+| GPT-5.6 Sol | `gpt-5.6-sol` |
+| GPT-6 Astra | `gpt-6-astra` |
+| GPT-6 Luna | `gpt-6-luna` |
+| GPT-6 Sol | `gpt-6-sol` |
+| GPT-6.1 Terra | `gpt-6.1-terra` |
+| GPT-6.1 Sol | `gpt-6.1-sol` |
+| GPT-6.2 Sol | `gpt-6.2-sol` |
+| GPT-6.2 Astra | `gpt-6.2-astra` |
+| GPT-6.3 Astra | `gpt-6.3-astra` |
